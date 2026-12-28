@@ -1,0 +1,79 @@
+# Which column is which
+
+Written on 29 December 2026. The models are reading the tables as this is pushed, and nothing has been scored on the test tables. Only the design tables have been looked at with
+any of the methods: 7 of them to find a question that the 2B model understands, and all 32 for the dictionary and the checks on the cells.
+
+## The problem
+
+A company signs a new customer and asks for their data: customers, products, orders, invoices. An export arrives with the headers of another system, in another language, with
+forty columns of which nine matter. Before loading it, somebody decides which column is each field. If that goes wrong, nobody is told: the shipping cost goes in as the price,
+and the first to notice is the customer, on an invoice.
+
+**Question for whoever decides:** how many of those decisions can be left to a program, and how many should a person still take, if at most 2 in 100 decisions made without asking
+may be wrong?
+
+And a second one, for the month after: **the same customer sends the next file. When is it safe to load it with the mapping we saved?**
+
+## Data
+
+95 real tables, 1,558 columns, from a sample of GitTables (CSV files that somebody left in public repositories, CC BY 4.0). They are exports of shops, ERP, invoicing and payment systems in
+several languages. Each one has at least a few columns that belong in our system.
+
+Our system has 36 fields: customer, contact and address, product, order, amounts, supplier. Most columns of an export are none of them, and `none` is a right answer too.
+
+I am an AI assistant and I labelled the columns, reading the header and the cells of every table before running any method. Where two answers are defensible, both count: 'amount' in a payments file
+is the total whether or not the fee is in it. So I have read
+the test tables, and I wrote the dictionary after that. I took out of it the headers that only those systems use (`total collected`, `model id`, `gateway`…) and left the usual names of each field, but its result has to
+be read as the best a dictionary can do. Everything that can be set is set by code with the design tables.
+
+32 tables (481 columns) are for design and 63 (1,077 columns) for the test. A system falls on one side only: the exports of Odoo, Magento, PrestaShop or Axelor are all in the
+test. The corpus had replaced names, addresses and e-mails with invented ones in some columns: those cells are treated as empty, and the methods have to go by the header.
+
+## Ways of deciding
+
+| Way | What it does |
+|---|---|
+| dictionary | the usual names of each field in five languages, and what `id` or `name` mean in a table of customers, products, orders or suppliers |
+| vectors | compares the header and some cells with the description of each field (multilingual-e5-small) |
+| 2B and 4B, no questions | a local model reads the table and names the field of each column (Qwen3.5, 4 bits), and everything is loaded |
+| 2B and 4B | the same, and a person is asked when the model isn't sure |
+| all together | a logistic regression weighs the dictionary, the vectors, the model and what the cells say: an e-mail has an @, a quantity is a whole number, units × price gives the total |
+| all together, without the cells | the same without the last part, to know what it adds |
+
+A field can come from one column only. If two columns claim the same one, the surer keeps it and a person is asked about the other.
+
+## What happens to each column
+
+- **loaded:** goes to a field that is right.
+- **wrong:** goes to a field that isn't.
+- **left out:** set aside, and rightly.
+- **lost:** set aside, and it was one of our fields.
+- **asked:** a person decides. We take their answer as right.
+
+Wrong and lost are the silent errors. The measure is how many there are for each 100 columns decided without asking, and how many columns are asked.
+
+## Decision rule
+
+1. With the design tables, each way gets the threshold that asks least with at most 2 silent errors in 100 decided. For the combinations each table is judged by a regression that hasn't seen its system.
+   The dictionary has no threshold: it asks about the words it doesn't know. Thresholds and weights are pushed before the test is scored.
+2. On the test tables, a way with more than 3 silent errors in 100 decided is out.
+3. Among the rest, the one that asks least wins. If a simpler one asks about the same (the interval of the difference includes zero), the simpler one wins. The order, from the simplest: dictionary, vectors, 2B,
+   2B with everything, 4B, 4B with everything.
+4. If none passes, every column goes to a person with a proposal, and that is what gets reported.
+
+The intervals take whole systems at random, 2,000 times, because the tables of a system resemble each other.
+
+## The second file
+
+The first half of the rows of a table is this month's file and the second half is next month's. The mapping is right, because a person has confirmed it. Then something changes, one thing at a
+time, five times for each table with the columns taken at random: nothing, a new column, a header written in another way (`OrderDate`, `order_date`), one separator too many (every header names the column on its right: one of the real tables is like that),
+two columns that change places, or the amounts in cents.
+
+Four ways of reusing the mapping: by position, by header, by header if the cells still look the same (kind of content, size of the numbers, how many are empty, sums that came out right),
+and the same but holding the whole file when one column has changed. The limits come from the design tables: the strictest ones that don't stop any unchanged file.
+
+What is counted: files in which something is loaded into the wrong field, and files that stop.
+
+**Rule:** the check that holds the whole file goes into the product if it stops at most 1 in 10 unchanged files of the test and loads wrong fewer files than reading by header.
+
+Two halves of the same file resemble each other more than two months do, so the false stops measured here are a minimum.
