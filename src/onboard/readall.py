@@ -7,7 +7,7 @@ from .llm import Model
 from .reader import read
 from .tables import load
 
-SERVERS = {"2B": ("http://localhost:8080", "qwen3.5-2b-q4"), "4B": ("http://localhost:8081", "qwen3.5-4b-q4")}
+SERVERS = {"2B": ("http://localhost:8080", "qwen3.5-2b-q4")}
 
 
 def model(size: str) -> Model:

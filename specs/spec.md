@@ -3,6 +3,8 @@
 Written on 29 December 2026. The models are reading the tables as this is pushed, and nothing has been scored on the test tables. Only the design tables have been looked at with
 any of the methods: 7 of them to find a question that the 2B model understands, and all 32 for the dictionary and the checks on the cells.
 
+A 4B model was going to read the tables too. I took it out before scoring anything, for time.
+
 ## The problem
 
 A company signs a new customer and asks for their data: customers, products, orders, invoices. An export arrives with the headers of another system, in another language, with
@@ -35,8 +37,8 @@ test. The corpus had replaced names, addresses and e-mails with invented ones in
 |---|---|
 | dictionary | the usual names of each field in five languages, and what `id` or `name` mean in a table of customers, products, orders or suppliers |
 | vectors | compares the header and some cells with the description of each field (multilingual-e5-small) |
-| 2B and 4B, no questions | a local model reads the table and names the field of each column (Qwen3.5, 4 bits), and everything is loaded |
-| 2B and 4B | the same, and a person is asked when the model isn't sure |
+| model, no questions | a local model reads the table and names the field of each column (Qwen3.5 2B, 4 bits), and everything is loaded |
+| model | the same, and a person is asked when the model isn't sure |
 | all together | a logistic regression weighs the dictionary, the vectors, the model and what the cells say: an e-mail has an @, a quantity is a whole number, units × price gives the total |
 | all together, without the cells | the same without the last part, to know what it adds |
 
@@ -57,8 +59,8 @@ Wrong and lost are the silent errors. The measure is how many there are for each
 1. With the design tables, each way gets the threshold that asks least with at most 2 silent errors in 100 decided. For the combinations each table is judged by a regression that hasn't seen its system.
    The dictionary has no threshold: it asks about the words it doesn't know. Thresholds and weights are pushed before the test is scored.
 2. On the test tables, a way with more than 3 silent errors in 100 decided is out.
-3. Among the rest, the one that asks least wins. If a simpler one asks about the same (the interval of the difference includes zero), the simpler one wins. The order, from the simplest: dictionary, vectors, 2B,
-   2B with everything, 4B, 4B with everything.
+3. Among the rest, the one that asks least wins. If a simpler one asks about the same (the interval of the difference includes zero), the simpler one wins. The order, from the simplest: dictionary, vectors, model,
+   all together without the cells, all together.
 4. If none passes, every column goes to a person with a proposal, and that is what gets reported.
 
 The intervals take whole systems at random, 2,000 times, because the tables of a system resemble each other.

@@ -18,7 +18,7 @@ from .reader import read
 from .tables import Column, Table, load
 
 LIMIT = 2.0  # wrong, for each 100 columns decided without asking
-WAYS = ["dictionary", "vectors", "2B, no questions", "4B, no questions", "2B", "4B", "all together, without the cells", "all together"]
+WAYS = ["dictionary", "vectors", "model, no questions", "model", "all together, without the cells", "all together"]
 SEED = 20261229
 
 
@@ -27,8 +27,8 @@ def write(name: str, data) -> None:
     (ROOT / "results" / f"{name}.json").write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
-def gather(side: str, size: str, vectors: Vectors) -> list[Signals]:
-    reader = model(size)
+def gather(side: str) -> list[Signals]:
+    vectors, reader = Vectors(), model("2B")
     return [signals(t, vectors, read(reader, t)[0]) for t in load() if t.side == side]
 
 
@@ -39,7 +39,7 @@ def proposals(way: str, s: Signals, combined: Combination | None = None) -> list
     if way == "vectors":
         order = np.argsort(-s.similarity, axis=1)
         return [(NAMES[o[0]], float(row[o[0]])) for o, row in zip(order, s.similarity, strict=True)]
-    if way in ("2B", "4B", "2B, no questions", "4B, no questions"):
+    if way.startswith("model"):
         return s.model
     return combined(s)
 
@@ -92,23 +92,16 @@ def folds(some: list[Signals]) -> list[tuple[list[Signals], list[Signals]]]:
     return [([s for s, k in zip(some, keys, strict=True) if k != out], [s for s, k in zip(some, keys, strict=True) if k == out]) for out in dict.fromkeys(keys)]
 
 
-def each_way() -> list[tuple[str, str, str]]:
-    """Name, way and the model it uses."""
-    return [(f"{w}, {m}", w, m) for w in WAYS if w.startswith("all") for m in ("2B", "4B")] + [(w, w, "4B" if "4B" in w else "2B") for w in WAYS if not w.startswith("all")]
-
-
 def features_of(way: str) -> list[str]:
     return [f for f in FEATURES if f not in CELLS] if "without" in way else FEATURES
 
 
 def design() -> None:
     """Fit the combinations and find each threshold with the design tables, leaving out one system at a time."""
-    vectors = Vectors()
-    sources = {m: gather("design", m, vectors) for m in ("2B", "4B")}
+    some = gather("design")
+    tables = [s.table for s in some]
     out: dict = {"limit": LIMIT, "ways": {}}
-    for name, way, size in each_way():
-        some = sources[size]
-        tables = [s.table for s in some]
+    for way in WAYS:
         weights = None
         if way.startswith("all"):
             by_id = {}
@@ -120,9 +113,12 @@ def design() -> None:
         else:
             said = [proposals(way, s) for s in some]
         least = 0.0 if "no questions" in way else 0.5 if way == "dictionary" else threshold(tables, said)
-        out["ways"][name] = {"least": least, "weights": weights, **summary(tables, [outcome(t, x, least) for t, x in zip(tables, said, strict=True)])}
-        print(name, {k: v for k, v in out["ways"][name].items() if k != "weights"}, flush=True)
+        out["ways"][way] = {"least": least, "weights": weights, **summary(tables, [outcome(t, x, least) for t, x in zip(tables, said, strict=True)])}
+        print(way, {k: v for k, v in out["ways"][way].items() if k != "weights"}, flush=True)
     write("design", out)
+    chosen = out["ways"]["all together"]
+    settings = {"way": "all together", "least": chosen["least"], "weights": chosen["weights"]}
+    (ROOT / "src" / "onboard" / "settings.json").write_text(json.dumps(settings) + "\n", encoding="utf-8")
 
 
 def load_combination(way: str, weights: list[float]) -> Combination:
@@ -134,10 +130,9 @@ def load_combination(way: str, weights: list[float]) -> Combination:
 def test() -> None:
     """Everything fixed: what each way says about each column of the 63 test tables, one line per column."""
     frozen = json.loads((ROOT / "results" / "design.json").read_text(encoding="utf-8"))["ways"]
-    vectors = Vectors()
     lines = []
-    sources = {m: gather("test", m, vectors) for m in ("2B", "4B")}
-    for t in sources["2B"]:
+    some = gather("test")
+    for t in some:
         lines.append(
             {
                 "table": t.table.id,
@@ -147,10 +142,10 @@ def test() -> None:
                 "said": {},
             }
         )
-    for name, way, size in each_way():
-        c = load_combination(way, frozen[name]["weights"]) if frozen[name]["weights"] else None
-        for line, s in zip(lines, sources[size], strict=True):
-            line["said"][name] = [[f, round(p, 4)] for f, p in proposals(way, s, c)]
+    for way in WAYS:
+        c = load_combination(way, frozen[way]["weights"]) if frozen[way]["weights"] else None
+        for line, s in zip(lines, some, strict=True):
+            line["said"][way] = [[f, round(p, 4)] for f, p in proposals(way, s, c)]
     with (ROOT / "results" / "columns.jsonl").open("w", encoding="utf-8") as f:
         for line in lines:
             f.write(json.dumps(line, ensure_ascii=False) + "\n")
@@ -192,7 +187,7 @@ def interval(values: list[float]) -> list[float]:
     return [round(v[int(0.025 * len(v))], 1), round(v[int(0.975 * len(v)) - 1], 1)]
 
 
-ORDER = ["dictionary", "vectors", "2B", "all together, without the cells, 2B", "all together, 2B", "4B", "all together, without the cells, 4B", "all together, 4B"]  # simplest first
+ORDER = ["dictionary", "vectors", "model", "all together, without the cells", "all together"]  # simplest first
 
 
 def decide(ways: dict, asked: dict[str, list[float]]) -> dict:
