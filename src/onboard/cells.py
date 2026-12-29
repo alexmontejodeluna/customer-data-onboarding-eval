@@ -36,6 +36,8 @@ def kind(cell: str) -> str:
         return "flag"
     if DATE.match(c):
         return "date"
+    if c.startswith("+") and PHONE.match(c) and sum(x.isdigit() for x in c) >= 8:
+        return "phone"
     if NUMBER.match(c):
         return "number"
     if PHONE.match(c) and sum(x.isdigit() for x in c) >= 7:

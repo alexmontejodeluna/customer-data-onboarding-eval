@@ -116,13 +116,12 @@ def swapped(f: File, rng: random.Random, used: list[int]) -> File | None:
 
 
 def cents(f: File, rng: random.Random, used: list[int]) -> File | None:
-    """The amounts come in cents."""
-    money = [j for j in used if sum(kind(v) == "number" and ("." in v or "," in v) for v in f.columns[j] if v) >= 0.8 * max(1, sum(map(bool, f.columns[j]))) and any(f.columns[j])]
+    """Every amount comes in cents. The sums still come out right."""
+    money = [j for j in used if any(f.columns[j]) and all(kind(v) == "number" for v in f.columns[j] if v) and any("." in v or "," in v for v in f.columns[j])]
     if not money:
         return None
-    j = rng.choice(money)
-    new = [str(round((number(v) or 0.0) * 100)) if v else v for v in f.columns[j]]
-    return File(f.headers, [new if i == j else c for i, c in enumerate(f.columns)], [None if i == j else t for i, t in enumerate(f.truth)])
+    columns = [[str(round((number(v) or 0.0) * 100)) if v else v for v in c] if j in money else c for j, c in enumerate(f.columns)]
+    return File(f.headers, columns, [None if j in money else t for j, t in enumerate(f.truth)])
 
 
 CHANGES = {"nothing": nothing, "a new column": moved, "a header written in another way": renamed, "one separator too many": shifted, "two columns change places": swapped, "amounts in cents": cents}

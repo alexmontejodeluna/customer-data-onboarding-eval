@@ -68,8 +68,8 @@ The intervals take whole systems at random, 2,000 times, because the tables of a
 ## The second file
 
 The first half of the rows of a table is this month's file and the second half is next month's. The mapping is right, because a person has confirmed it. Then something changes, one thing at a
-time, five times for each table with the columns taken at random: nothing, a new column, a header written in another way (`OrderDate`, `order_date`), one separator too many (every header names the column on its right: one of the real tables is like that),
-two columns that change places, or the amounts in cents.
+time, and five times for each table when the column is taken at random: nothing, a new column, a header written in another way (`OrderDate`, `order_date`), one separator too many (every header names the column on its right: one of the real tables is like that),
+two columns that change places, or every amount in cents.
 
 Four ways of reusing the mapping: by position, by header, by header if the cells still look the same (kind of content, size of the numbers, how many are empty, sums that came out right),
 and the same but holding the whole file when one column has changed. The limits come from the design tables: the strictest ones that don't stop any unchanged file.

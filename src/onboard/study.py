@@ -20,6 +20,7 @@ from .tables import Column, Table, load
 LIMIT = 2.0  # wrong, for each 100 columns decided without asking
 WAYS = ["dictionary", "vectors", "model, no questions", "model", "all together, without the cells", "all together"]
 SEED = 20261229
+AT_RANDOM = ("a new column", "a header written in another way", "two columns change places")
 
 
 def write(name: str, data) -> None:
@@ -44,17 +45,19 @@ def proposals(way: str, s: Signals, combined: Combination | None = None) -> list
     return combined(s)
 
 
-def outcome(table: Table, said: list[tuple[str, float]], least: float) -> list[str]:
-    """What happens with each column: loaded, wrong, left out, lost or asked. A field can come from one column only: the surest keeps it."""
+def outcome(table: Table, said: list[tuple[str, float]], least: float, asks: bool = True) -> list[str]:
+    """What happens with each column: loaded, wrong, left out, lost or asked. A field can come from one column only: the surest keeps it,
+    and the other is asked about, or left out if nobody is asked."""
     owner: dict[str, int] = {}
     for j, (name, score) in enumerate(said):
         if name != NONE and score >= least and (name not in owner or score > said[owner[name]][1]):
             owner[name] = j
     out = []
     for j, (c, (name, score)) in enumerate(zip(table.columns, said, strict=True)):
-        if score < least or name != NONE and owner[name] != j:
+        beaten = name != NONE and score >= least and owner[name] != j
+        if asks and (score < least or beaten):
             out.append("asked")
-        elif name == NONE:
+        elif name == NONE or beaten:
             out.append("left out" if NONE in c.accept else "lost")
         else:
             out.append("loaded" if name in c.accept else "wrong")
@@ -113,7 +116,7 @@ def design() -> None:
         else:
             said = [proposals(way, s) for s in some]
         least = 0.0 if "no questions" in way else 0.5 if way == "dictionary" else threshold(tables, said)
-        out["ways"][way] = {"least": least, "weights": weights, **summary(tables, [outcome(t, x, least) for t, x in zip(tables, said, strict=True)])}
+        out["ways"][way] = {"least": least, "weights": weights, **summary(tables, [outcome(t, x, least, "no questions" not in way) for t, x in zip(tables, said, strict=True)])}
         print(way, {k: v for k, v in out["ways"][way].items() if k != "weights"}, flush=True)
     write("design", out)
     chosen = out["ways"]["all together"]
@@ -166,7 +169,7 @@ def score() -> None:
     out: dict = {"limit": LIMIT, "tables": len(tables), "columns": sum(len(t.columns) for t in tables), "groups": len(groups), "ways": {}}
     asked: dict[str, list[float]] = {}
     for name in frozen:
-        outs = [outcome(t, [tuple(p) for p in x["said"][name]], frozen[name]["least"]) for t, x in zip(tables, lines, strict=True)]
+        outs = [outcome(t, [tuple(p) for p in x["said"][name]], frozen[name]["least"], "no questions" not in name) for t, x in zip(tables, lines, strict=True)]
         many = [summary([tables[i] for i in d], [outs[i] for i in d]) for d in draws]
         asked[name] = [m["asked in 100"] for m in many]
         out["ways"][name] = {
@@ -226,7 +229,7 @@ def second(side: str) -> None:
         fields, one, two = x
         old = remember(one.headers, one.columns, fields)
         for change, apply in CHANGES.items():
-            for seed in range(5 if change != "nothing" else 1):
+            for seed in range(5 if change in AT_RANDOM else 1):
                 new = apply(two, random.Random(f"{t.id}{change}{seed}"), sorted(fields.values()))
                 if new is None:
                     continue
