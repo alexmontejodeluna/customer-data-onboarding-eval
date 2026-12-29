@@ -92,3 +92,14 @@ Address" has an e-mail inside); a column of only zeros and ones isn't a stock; a
 
 With the design tables, each one judged without its system, the best ways ask about a third of the columns with 2 errors in 100 decisions, and the one without the model asks a bit less than
 the one with it. The thresholds and weights are in `results/design.json`, in the same commit as this paragraph. Nothing of the test has been scored.
+
+## The second file, second round
+
+29 December 2026, 01:25. With the 40 test files that have enough rows, the check that holds the whole file let nothing wrong in when there was a separator too many, but it stopped 8 of the 40 files in which nothing
+had changed. The limit was 1 in 10, so by the rule it doesn't go into the product. That result is in `results/second-test.json`.
+
+I read why. Customer and product numbers grow from one month to the next, and codes mix letters and digits in any proportion: neither is a change. So now letters and digits are the same kind of thing in a code, its numbers
+can grow up to thirty times, and amounts up to ten. The new limits were chosen with the 59 files already seen (19 of design and 40 of test).
+
+The new check is measured with tables that nobody has read: all the others of the same corpus with 20 rows or more, where the dictionary knows at least four columns, one for each different set of headers. The mapping
+is the one of the dictionary. Same changes and same rule: at most 1 in 10 unchanged files stopped, and fewer files loaded wrong than reading by header.

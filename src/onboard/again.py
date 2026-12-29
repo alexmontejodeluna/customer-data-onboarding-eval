@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass, field
 
-from .cells import kind, number, profile, sums
+from .cells import COUNT, DATES, MONEY, kind, number, profile, sums
 from .words import split
 
 
@@ -24,16 +24,28 @@ def remember(headers: list[str], columns: list[list[str]], fields: dict[str, int
     return Remembered(list(headers), dict(fields), {f: profile(columns[j]) for f, j in fields.items()}, held)
 
 
-def differs(before: dict, now: dict, kinds: float = 0.3, size: float = 0.7, filled: float = 0.7) -> bool:
-    """The cells no longer look like the ones of the first file: another kind of thing, numbers five times larger or smaller, or empty."""
+CODES = {"customer_id", "product_id", "order_id", "supplier_id", "sku", "barcode", "postal_code", "tax_id", "phone"}
+
+
+def differs(name: str, before: dict, now: dict, kinds: float = 0.3, size: float = 1.0, grown: float = 1.5, filled: float = 0.7) -> bool:
+    """The cells no longer look like the ones of the first file: another kind of thing, amounts ten times larger or smaller, or empty.
+    In a code, letters and digits are the same kind of thing, and its numbers can grow up to thirty times."""
     if before["kinds"] and before["filled"] - now["filled"] > filled:
         return True
     if not before["kinds"] or not now["kinds"]:
         return False
-    names = {*before["kinds"], *now["kinds"]}
-    if sum(abs(before["kinds"].get(k, 0) - now["kinds"].get(k, 0)) for k in names) / 2 > kinds:
+    old, new = grouped(name, before["kinds"]), grouped(name, now["kinds"])
+    if sum(abs(old.get(k, 0) - new.get(k, 0)) for k in {*old, *new}) / 2 > kinds:
         return True
-    return before["size"] is not None and now["size"] is not None and abs(before["size"] - now["size"]) > size
+    most = size if name in MONEY | COUNT else grown if name in CODES else None
+    return most is not None and before["size"] is not None and now["size"] is not None and abs(before["size"] - now["size"]) > most
+
+
+def grouped(name: str, kinds: dict[str, float]) -> dict[str, float]:
+    if name in MONEY | COUNT | DATES:
+        return kinds
+    same = ("number", "code", "phone", "text") if name in CODES else ("code", "text")
+    return {**{k: v for k, v in kinds.items() if k not in same}, "any": sum(kinds.get(k, 0.0) for k in same)}
 
 
 def by_position(old: Remembered, headers: list[str], columns: list[list[str]]) -> tuple[dict[str, int], list[str]]:
@@ -54,7 +66,7 @@ def by_header_and_cells(old: Remembered, headers: list[str], columns: list[list[
     found, ask = {}, []
     for f, j in old.fields.items():
         k = where.get(split(old.headers[j]))
-        if k is None or differs(old.looks[f], profile(columns[k]), **limits):
+        if k is None or differs(f, old.looks[f], profile(columns[k]), **limits):
             ask.append(f)
         else:
             found[f] = k

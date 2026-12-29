@@ -16,6 +16,7 @@ from .fields import NONE
 from .readall import model
 from .reader import read
 from .tables import Column, Table, load
+from .words import look_up
 
 LIMIT = 2.0  # wrong, for each 100 columns decided without asking
 WAYS = ["dictionary", "vectors", "model, no questions", "model", "all together, without the model", "all together, without the cells", "all together"]
@@ -224,10 +225,36 @@ def first_and_next(t: Table) -> tuple[dict[str, int], File, File] | None:
     return fields, File(headers, [c.values[: n // 2] for c in t.columns], same), File(headers, [c.values[n // 2 :] for c in t.columns], same)
 
 
+def fresh() -> list[Table]:
+    """Tables of the corpus that nobody has read: the dictionary knows four of their columns or more, and no two have the same headers.
+    The mapping is the one of the dictionary: right or wrong, what matters here is whether the next file still agrees with it."""
+    import pyarrow.parquet as pq
+
+    from .assets import get
+    from .tables import cells, clean
+
+    labels = json.loads((ROOT / "data" / "labels.json").read_text(encoding="utf-8"))
+    seen, known = {tuple(c["header"] for c in x["columns"]) for x in labels}, {x["id"] for x in labels}
+    out = []
+    for batch in pq.ParquetFile(get("gittables-sample.parquet")).iter_batches(batch_size=2000, columns=["database_id", "table"]):
+        for name, table in zip(batch.column("database_id").to_pylist(), batch.column("table"), strict=True):
+            rows = table.as_py()
+            headers = tuple(clean(str(h)) for h in rows[0])
+            if len(rows) < 21 or headers in seen or name in known:
+                continue
+            fields = look_up("", list(headers))
+            if len({f for f in fields if f not in (None, NONE)}) < 4:
+                continue
+            seen.add(headers)
+            columns = [Column(h, cells(rows[1:41], j, h), [f or NONE]) for j, (h, f) in enumerate(zip(headers, fields, strict=True))]
+            out.append(Table(str(name), "", "single", "fresh", columns))
+    return out
+
+
 def second(side: str) -> None:
     """The second file: what each way of reusing the mapping loads wrong and when it stops."""
     out: dict = {"files": 0, "changes": {}}
-    for t in load():
+    for t in fresh() if side == "fresh" else load():
         if t.side != side or (x := first_and_next(t)) is None:
             continue
         out["files"] += 1
@@ -250,4 +277,4 @@ def second(side: str) -> None:
 
 
 if __name__ == "__main__":
-    {"design": design, "test": test, "score": score, "second-design": lambda: second("design"), "second-test": lambda: second("test")}[sys.argv[1]]()
+    {"design": design, "test": test, "score": score, "second-design": lambda: second("design"), "second-test": lambda: second("test"), "second-fresh": lambda: second("fresh")}[sys.argv[1]]()
