@@ -1,0 +1,161 @@
+{
+ "files": 50,
+ "changes": {
+  "nothing": {
+   "by position": {
+    "files": 50,
+    "something wrong": 0,
+    "stopped": 0,
+    "fields wrong": 0
+   },
+   "by header": {
+    "files": 50,
+    "something wrong": 0,
+    "stopped": 0,
+    "fields wrong": 0
+   },
+   "by header and cells": {
+    "files": 50,
+    "something wrong": 0,
+    "stopped": 5,
+    "fields wrong": 0
+   },
+   "whole file": {
+    "files": 50,
+    "something wrong": 0,
+    "stopped": 5,
+    "fields wrong": 0
+   }
+  },
+  "a new column": {
+   "by position": {
+    "files": 250,
+    "something wrong": 250,
+    "stopped": 0,
+    "fields wrong": 841
+   },
+   "by header": {
+    "files": 250,
+    "something wrong": 0,
+    "stopped": 0,
+    "fields wrong": 0
+   },
+   "by header and cells": {
+    "files": 250,
+    "something wrong": 0,
+    "stopped": 25,
+    "fields wrong": 0
+   },
+   "whole file": {
+    "files": 250,
+    "something wrong": 0,
+    "stopped": 25,
+    "fields wrong": 0
+   }
+  },
+  "one separator too many": {
+   "by position": {
+    "files": 50,
+    "something wrong": 50,
+    "stopped": 0,
+    "fields wrong": 192
+   },
+   "by header": {
+    "files": 50,
+    "something wrong": 50,
+    "stopped": 0,
+    "fields wrong": 192
+   },
+   "by header and cells": {
+    "files": 50,
+    "something wrong": 49,
+    "stopped": 46,
+    "fields wrong": 111
+   },
+   "whole file": {
+    "files": 50,
+    "something wrong": 4,
+    "stopped": 46,
+    "fields wrong": 10
+   }
+  },
+  "two columns change places": {
+   "by position": {
+    "files": 250,
+    "something wrong": 250,
+    "stopped": 0,
+    "fields wrong": 388
+   },
+   "by header": {
+    "files": 250,
+    "something wrong": 250,
+    "stopped": 0,
+    "fields wrong": 388
+   },
+   "by header and cells": {
+    "files": 250,
+    "something wrong": 178,
+    "stopped": 128,
+    "fields wrong": 247
+   },
+   "whole file": {
+    "files": 250,
+    "something wrong": 122,
+    "stopped": 128,
+    "fields wrong": 189
+   }
+  },
+  "a header written in another way": {
+   "by position": {
+    "files": 130,
+    "something wrong": 0,
+    "stopped": 0,
+    "fields wrong": 0
+   },
+   "by header": {
+    "files": 130,
+    "something wrong": 0,
+    "stopped": 130,
+    "fields wrong": 0
+   },
+   "by header and cells": {
+    "files": 130,
+    "something wrong": 0,
+    "stopped": 15,
+    "fields wrong": 0
+   },
+   "whole file": {
+    "files": 130,
+    "something wrong": 0,
+    "stopped": 15,
+    "fields wrong": 0
+   }
+  },
+  "amounts in cents": {
+   "by position": {
+    "files": 20,
+    "something wrong": 20,
+    "stopped": 0,
+    "fields wrong": 27
+   },
+   "by header": {
+    "files": 20,
+    "something wrong": 20,
+    "stopped": 0,
+    "fields wrong": 27
+   },
+   "by header and cells": {
+    "files": 20,
+    "something wrong": 4,
+    "stopped": 18,
+    "fields wrong": 5
+   },
+   "whole file": {
+    "files": 20,
+    "something wrong": 2,
+    "stopped": 18,
+    "fields wrong": 2
+   }
+  }
+ }
+}
