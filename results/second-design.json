@@ -55,25 +55,25 @@
   },
   "a header written in another way": {
    "by position": {
-    "files": 57,
+    "files": 95,
     "something wrong": 0,
     "stopped": 0,
     "fields wrong": 0
    },
    "by header": {
-    "files": 57,
+    "files": 95,
     "something wrong": 0,
-    "stopped": 57,
+    "stopped": 95,
     "fields wrong": 0
    },
    "by header and cells": {
-    "files": 57,
+    "files": 95,
     "something wrong": 0,
     "stopped": 0,
     "fields wrong": 0
    },
    "whole file": {
-    "files": 57,
+    "files": 95,
     "something wrong": 0,
     "stopped": 0,
     "fields wrong": 0

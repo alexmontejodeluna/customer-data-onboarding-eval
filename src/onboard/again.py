@@ -89,10 +89,10 @@ def moved(f: File, rng: random.Random, used: list[int]) -> File | None:
 
 def renamed(f: File, rng: random.Random, used: list[int]) -> File | None:
     """The same header written in another way: OrderDate, order_date, Order Date."""
-    j = rng.choice(used)
-    words = split(f.headers[j]).split()
-    if len(words) < 2:
+    if not (several := [j for j in used if len(split(f.headers[j]).split()) > 1]):
         return None
+    j = rng.choice(several)
+    words = split(f.headers[j]).split()
     options = {"_".join(words), " ".join(w.capitalize() for w in words), words[0] + "".join(w.capitalize() for w in words[1:])} - {f.headers[j]}
     return File([rng.choice(sorted(options)) if i == j else h for i, h in enumerate(f.headers)], f.columns, f.truth)
 
