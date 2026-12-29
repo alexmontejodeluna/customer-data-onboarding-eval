@@ -10,7 +10,7 @@ from .assets import ROOT
 from .fields import FIELDS, NONE
 
 NAMES = [*FIELDS, NONE]
-WAYS = ["dictionary", "vectors", "model", "all together"]  # the ones that can be moved with the slider
+WAYS = ["dictionary", "model", "all together"]  # the ones of the page
 HEADERS = ["Pedido", "FechaPedido", "Cliente", "Ciudad", "Unidades", "Precio", "Portes", "Total"]
 MONTHS = [
     [

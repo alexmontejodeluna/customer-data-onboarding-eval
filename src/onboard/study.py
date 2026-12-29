@@ -11,14 +11,14 @@ import numpy as np
 
 from .again import CHANGES, READERS, File, judge, remember
 from .assets import ROOT
-from .combine import CELLS, FEATURES, NAMES, Combination, Signals, Vectors, signals
+from .combine import CELLS, FEATURES, MODEL, NAMES, Combination, Signals, Vectors, signals
 from .fields import NONE
 from .readall import model
 from .reader import read
 from .tables import Column, Table, load
 
 LIMIT = 2.0  # wrong, for each 100 columns decided without asking
-WAYS = ["dictionary", "vectors", "model, no questions", "model", "all together, without the cells", "all together"]
+WAYS = ["dictionary", "vectors", "model, no questions", "model", "all together, without the model", "all together, without the cells", "all together"]
 SEED = 20261229
 AT_RANDOM = ("a new column", "a header written in another way", "two columns change places")
 
@@ -34,7 +34,11 @@ def gather(side: str) -> list[Signals]:
 
 
 def proposals(way: str, s: Signals, combined: Combination | None = None) -> list[tuple[str, float]]:
-    """The field that each way proposes for each column, and its score."""
+    """The field that each way proposes for each column, and its score with four decimals, as it is kept."""
+    return [(name, round(score, 4)) for name, score in raw(way, s, combined)]
+
+
+def raw(way: str, s: Signals, combined: Combination | None) -> list[tuple[str, float]]:
     if way == "dictionary":
         return [(x or NONE, 1.0 if x else 0.0) for x in s.dictionary]
     if way == "vectors":
@@ -82,7 +86,7 @@ def summary(tables: list[Table], outs: list[list[str]]) -> dict:
 def threshold(tables: list[Table], said: list[list[tuple[str, float]]]) -> float:
     """The lowest score that keeps the wrong ones within the limit."""
     best = 1.01
-    for least in sorted({round(x[1], 4) for s in said for x in s}, reverse=True):
+    for least in sorted({x[1] for s in said for x in s}, reverse=True):
         r = summary(tables, [outcome(t, s, least) for t, s in zip(tables, said, strict=True)])
         if r["wrong in 100 decided"] <= LIMIT:
             best = least
@@ -96,7 +100,8 @@ def folds(some: list[Signals]) -> list[tuple[list[Signals], list[Signals]]]:
 
 
 def features_of(way: str) -> list[str]:
-    return [f for f in FEATURES if f not in CELLS] if "without" in way else FEATURES
+    left_out = CELLS if "without the cells" in way else MODEL if "without the model" in way else set()
+    return [f for f in FEATURES if f not in left_out]
 
 
 def design() -> None:
@@ -110,7 +115,7 @@ def design() -> None:
             by_id = {}
             for rest, left in folds(some):
                 c = Combination(features_of(way)).fit(rest)
-                by_id |= {s.table.id: c(s) for s in left}
+                by_id |= {s.table.id: proposals(way, s, c) for s in left}
             said = [by_id[t.id] for t in tables]
             weights = [round(float(w), 4) for w in Combination(features_of(way)).fit(some).weights]
         else:
@@ -148,7 +153,7 @@ def test() -> None:
     for way in WAYS:
         c = load_combination(way, frozen[way]["weights"]) if frozen[way]["weights"] else None
         for line, s in zip(lines, some, strict=True):
-            line["said"][way] = [[f, round(p, 4)] for f, p in proposals(way, s, c)]
+            line["said"][way] = proposals(way, s, c)
     with (ROOT / "results" / "columns.jsonl").open("w", encoding="utf-8") as f:
         for line in lines:
             f.write(json.dumps(line, ensure_ascii=False) + "\n")
@@ -190,7 +195,7 @@ def interval(values: list[float]) -> list[float]:
     return [round(v[int(0.025 * len(v))], 1), round(v[int(0.975 * len(v)) - 1], 1)]
 
 
-ORDER = ["dictionary", "vectors", "model", "all together, without the cells", "all together"]  # simplest first
+ORDER = ["dictionary", "vectors", "all together, without the model", "model", "all together, without the cells", "all together"]  # simplest first
 
 
 def decide(ways: dict, asked: dict[str, list[float]]) -> dict:

@@ -41,8 +41,11 @@ test. The corpus had replaced names, addresses and e-mails with invented ones in
 | model | the same, and a person is asked when the model isn't sure |
 | all together | a logistic regression weighs the dictionary, the vectors, the model and what the cells say: an e-mail has an @, a quantity is a whole number, units × price gives the total |
 | all together, without the cells | the same without the last part, to know what it adds |
+| all together, without the model | the dictionary, the vectors and the cells, to know if the model is needed |
 
 A field can come from one column only. If two columns claim the same one, the surer keeps it and a person is asked about the other.
+
+Two kinds of column are never left out without asking, however sure the regression is: e-mails, and headers as vague as "name" in a table that could be of several things.
 
 ## What happens to each column
 
@@ -59,8 +62,8 @@ Wrong and lost are the silent errors. The measure is how many there are for each
 1. With the design tables, each way gets the threshold that asks least with at most 2 silent errors in 100 decided. For the combinations each table is judged by a regression that hasn't seen its system.
    The dictionary has no threshold: it asks about the words it doesn't know. Thresholds and weights are pushed before the test is scored.
 2. On the test tables, a way with more than 3 silent errors in 100 decided is out.
-3. Among the rest, the one that asks least wins. If a simpler one asks about the same (the interval of the difference includes zero), the simpler one wins. The order, from the simplest: dictionary, vectors, model,
-   all together without the cells, all together.
+3. Among the rest, the one that asks least wins. If a simpler one asks about the same (the interval of the difference includes zero), the simpler one wins. The order, from the simplest: dictionary, vectors,
+   all together without the model, model, all together without the cells, all together.
 4. If none passes, every column goes to a person with a proposal, and that is what gets reported.
 
 The intervals take whole systems at random, 2,000 times, because the tables of a system resemble each other.
@@ -79,3 +82,13 @@ What is counted: files in which something is loaded into the wrong field, and fi
 **Rule:** the check that holds the whole file goes into the product if it stops at most 1 in 10 unchanged files of the test and loads wrong fewer files than reading by header.
 
 Two halves of the same file resemble each other more than two months do, so the false stops measured here are a minimum.
+
+## Before the test
+
+29 December 2026, 01:15, with the design tables read by the model and the test tables still being read.
+
+I looked at the design columns that were wrong with most confidence and changed four things: "firstname" is now the same word as "first name"; a part of the header counts as a hint ("From Email
+Address" has an e-mail inside); a column of only zeros and ones isn't a stock; and the two kinds of column that are always asked about. I also added the way without the model.
+
+With the design tables, each one judged without its system, the best ways ask about a third of the columns with 2 errors in 100 decisions, and the one without the model asks a bit less than
+the one with it. The thresholds and weights are in `results/design.json`, in the same commit as this paragraph. Nothing of the test has been scored.

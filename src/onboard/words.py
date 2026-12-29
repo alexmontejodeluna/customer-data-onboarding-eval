@@ -47,10 +47,10 @@ WORDS: dict[str, str] = {
     "supplier_name": "supplier|supplier name|vendor|vendor name|proveedor|nombre proveedor|lieferant|fournisseur|fornitore",
 }
 GENERIC = {
-    # header: what it is in a table of customers, of products, of orders and of suppliers
+    # header: what it is in a table of customers, of products, of orders and of suppliers. None if it could be several things
     "id": ("customer_id", "product_id", "order_id", "supplier_id"),
     "code": ("customer_id", "sku", "order_id", "supplier_id"),
-    "name": ("customer_name", "product_name", NONE, "supplier_name"),
+    "name": ("customer_name", "product_name", None, "supplier_name"),
     "status": (NONE, NONE, "status", NONE),
     "date": (NONE, NONE, "order_date", NONE),
     "created at": (NONE, NONE, "order_date", NONE),
@@ -59,7 +59,7 @@ GENERIC = {
     "quantity": (NONE, "stock", "quantity", NONE),
     "qty": (NONE, "stock", "quantity", NONE),
     "title": (NONE, "product_name", "product_name", NONE),
-    "description": (NONE, "description", "description", NONE),
+    "description": (NONE, "description", None, NONE),
     "reference": (NONE, "sku", "order_id", NONE),
     "type": (NONE, NONE, NONE, NONE),
 }
@@ -82,7 +82,7 @@ def split(header: str) -> str:
     return " ".join(re.findall(r"[a-z]+|\d+", text.lower()))
 
 
-BOOK = {word: name for name, words in WORDS.items() for word in words.split("|")}
+BOOK = {word.replace(" ", ""): name for name, words in WORDS.items() for word in words.split("|")}  # "firstname" is "first name"
 
 
 def subject(name: str, headers: list[str]) -> str:
@@ -103,6 +103,13 @@ def look_up(name: str, headers: list[str]) -> list[str | None]:
     out: list[str | None] = []
     for h in headers:
         words = split(h)
-        found = GENERIC[words][row] if words in GENERIC else BOOK.get(words)
+        found = GENERIC[words][row] if words in GENERIC else BOOK.get(words.replace(" ", ""))
         out.append(found)
     return out
+
+
+def hints(header: str) -> set[str]:
+    """The fields named by a part of the header: "From Email Address" has an e-mail inside."""
+    words = split(header).split()
+    parts = {"".join(words[i:k]) for i in range(len(words)) for k in range(i + 1, len(words) + 1)}
+    return {BOOK[p] for p in parts if p in BOOK}

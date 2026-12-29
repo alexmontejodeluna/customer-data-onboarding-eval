@@ -9,16 +9,17 @@ import numpy as np
 from .cells import fits, sums
 from .fields import FIELDS, NONE
 from .tables import Table
-from .words import look_up, split
+from .words import GENERIC, hints, look_up, split
 
 FEATURES = [
-    "dictionary says it", "dictionary says another", "dictionary knows nothing",
+    "dictionary says it", "dictionary says another", "dictionary knows nothing", "but the word is vague", "a part of the header says it", "a part says another", "none, and the word is vague",
     "model says it", "model's confidence", "model says another", "its confidence in the other",
     "vectors put it first", "similarity", "margin",
-    "cells fit", "cells don't fit", "no cells", "sums hold", "sums fail",
+    "cells fit", "cells don't fit", "no cells", "sums hold", "sums fail", "e-mails say it", "e-mails say another",
     "is none", "none and no cells", "others claim it too",
 ]  # fmt: skip
-CELLS = {"cells fit", "cells don't fit", "sums hold", "sums fail"}
+CELLS = {"cells fit", "cells don't fit", "sums hold", "sums fail", "e-mails say it", "e-mails say another"}
+MODEL = {"model says it", "model's confidence", "model says another", "its confidence in the other", "others claim it too"}
 
 
 @dataclass
@@ -52,7 +53,13 @@ def signals(table: Table, vectors: Vectors, model: list[tuple[str, float]]) -> S
 
 def candidates(s: Signals, j: int) -> list[str]:
     first = NAMES[int(s.similarity[j].argmax())]
-    return list(dict.fromkeys(x for x in (s.dictionary[j], s.model[j][0], first, NONE) if x))
+    mail = "email" if fits("email", s.table.columns[j].values) else None
+    return list(dict.fromkeys(x for x in (s.dictionary[j], s.model[j][0], first, mail, *sorted(hints(s.table.columns[j].header)), NONE) if x))
+
+
+def without_model(s: Signals) -> Signals:
+    """The same table as if there were no model: it says what the dictionary says."""
+    return Signals(s.table, s.dictionary, [(x or NONE, 0.0) for x in s.dictionary], s.similarity)
 
 
 def features(s: Signals, j: int, name: str) -> np.ndarray:
@@ -64,14 +71,15 @@ def features(s: Signals, j: int, name: str) -> np.ndarray:
     best = NAMES[order[0]]
     column = s.table.columns[j]
     cells = fits(name, column.values) if name != NONE else None
-    empty = not any(column.values)
+    empty, mails = not any(column.values), bool(fits("email", column.values))
+    parts, vague = hints(column.header), split(column.header) in GENERIC
     check = arithmetic(s).get(j, {}).get(name)
     claims = sum((s.model[i][0] == name) + (s.dictionary[i] == name) for i in range(len(s.model)) if i != j) if name != NONE else 0
     return np.array([
-        book == name, book not in (None, name), book is None,
+        book == name, book not in (None, name), book is None, book == name and vague, name in parts, bool(parts - {name}), name == NONE and vague,
         said == name, sure if said == name else 0.0, said != name, sure if said != name else 0.0,
         best == name, (mine - 0.8) * 10 if name != NONE else 0.0, float(row[order[0]] - row[order[1]]) * 20 if best == name else 0.0,
-        cells is True, cells is False, empty, check is True, check is False,
+        cells is True, cells is False, empty, check is True, check is False, mails and name == "email", mails and name != "email",
         name == NONE, name == NONE and empty, min(claims, 3),
     ], dtype=float)  # fmt: skip
 
@@ -93,6 +101,12 @@ def arithmetic(s: Signals) -> dict[int, dict[str, bool]]:
     return out
 
 
+def never_alone(s: Signals, j: int) -> bool:
+    """A column of e-mails, or a header such as "name" that could be several things, is never left out without asking."""
+    c = s.table.columns[j]
+    return bool(fits("email", c.values)) or split(c.header) in GENERIC and s.dictionary[j] is None
+
+
 class Combination:
     """A logistic regression that says how likely it is that a proposal is right."""
 
@@ -100,9 +114,12 @@ class Combination:
         self.use, self.strength = use, strength
         self.columns = [FEATURES.index(f) for f in use]
 
+    def seen(self, s: Signals) -> Signals:
+        return s if "model says it" in self.use else without_model(s)
+
     def fit(self, many: list[Signals]) -> Combination:
         x, y = [], []
-        for s in many:
+        for s in map(self.seen, many):
             for j, c in enumerate(s.table.columns):
                 for name in candidates(s, j):
                     x.append(features(s, j, name)[self.columns])
@@ -122,11 +139,11 @@ class Combination:
         return self
 
     def __call__(self, s: Signals) -> list[tuple[str, float]]:
-        out = []
+        s, out = self.seen(s), []
         for j in range(len(s.table.columns)):
             names = candidates(s, j)
             x = np.array([features(s, j, n)[self.columns] for n in names])
             p = 1 / (1 + np.exp(-(x @ self.weights[:-1] + self.weights[-1])))
             k = int(p.argmax())
-            out.append((names[k], float(p[k])))
+            out.append((names[k], min(float(p[k]), 0.5) if names[k] == NONE and never_alone(s, j) else float(p[k])))
         return out

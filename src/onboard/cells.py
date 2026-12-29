@@ -83,6 +83,8 @@ def fits(name: str, values: list[str]) -> bool | None:
         return share("email") >= 0.7
     if name in MONEY:
         return share("number") >= 0.8
+    if name == "stock" and only_flags(values):
+        return False
     if name in COUNT:
         return share("number") >= 0.8 and (p["whole"] or 0) >= 0.8
     if name in DATES:
@@ -93,6 +95,8 @@ def fits(name: str, values: list[str]) -> bool | None:
         return share("phone", "number") >= 0.6 and p["length"] >= 6
     if name == "currency":
         return sum(bool(CURRENCY.match(v)) for v in values if v) >= 0.7 * sum(map(bool, values)) or share("code", "number") >= 0.7
+    if name == "tax_id":
+        return p["length"] <= 20 and share("email", "date", "flag") < 0.5
     if name == "barcode":
         return sum(bool(re.match(r"^\d{8,14}(\.0)?$", v)) for v in values if v) >= 0.7 * sum(map(bool, values))
     if name == "postal_code":
@@ -100,6 +104,12 @@ def fits(name: str, values: list[str]) -> bool | None:
     if name in ("customer_id", "product_id", "order_id", "supplier_id"):
         return share("date", "flag") < 0.5 and share("text") < 0.8
     return share("email", "date") < 0.5
+
+
+def only_flags(values: list[str]) -> bool:
+    """Only zeros and ones, in five rows or more: a yes or no."""
+    kept = [v for v in values if v]
+    return len(kept) >= 5 and all(v in ("0", "1", "0.0", "1.0") for v in kept)
 
 
 def close(a: float, b: float) -> bool:

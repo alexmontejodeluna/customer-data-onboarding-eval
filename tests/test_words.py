@@ -1,5 +1,5 @@
 from onboard.fields import FIELDS, NONE
-from onboard.words import BOOK, WORDS, look_up, split, subject
+from onboard.words import BOOK, WORDS, hints, look_up, split, subject
 
 
 def test_a_header_is_the_same_word_however_it_is_written():
@@ -11,7 +11,8 @@ def test_a_header_is_the_same_word_however_it_is_written():
 def test_every_word_points_to_a_field_and_no_word_to_two():
     assert set(WORDS) <= set(FIELDS)
     words = [w for v in WORDS.values() for w in v.split("|")]
-    assert len(words) == len(set(words)) == len(BOOK)
+    assert len({w.replace(" ", ""): w for w in words}) == len(BOOK)
+    assert all(BOOK[w.replace(" ", "")] == f for f, v in WORDS.items() for w in v.split("|"))
     assert all(split(w) == w for w in words), [w for w in words if split(w) != w]
 
 
@@ -29,3 +30,9 @@ def test_the_subject_comes_from_the_headers_and_the_file_name():
     assert subject("x", ["supplier", "supplier code", "city"]) == "supplier"
     assert subject("invoices", ["number", "amount"]) == "order"
     assert NONE not in FIELDS
+
+
+def test_a_part_of_the_header_is_a_hint():
+    assert "email" in hints("From Email Address") and "unit_price" in hints("LastPurchasedPrice")
+    assert hints("x_studio_field") == set()
+    assert look_up("x", ["firstname", "total"]) == ["first_name", "total"]
